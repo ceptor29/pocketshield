@@ -1,68 +1,83 @@
 # PocketShield
 
-All-in-one personal security automation for layman users in India.
+PocketShield is an all-in-one personal security automation MVP for layman users in India: scam detection, AI privacy redaction, and breach monitoring from a single web-chat link — no app install.
 
 > "We run 24/7 automations so you don't get scammed, hacked, or doxxed."
 
 ## What it does
 
-A single shared chat link (no app install) where users can:
+A single shared chat link where users can:
 
 | Module | User does | Bot does |
 | --- | --- | --- |
 | 🔍 Scam Shield | Paste/forward a message, link, or screenshot | Returns verdict: Likely scam / Suspicious / Looks okay + reason + safety advice |
 | 🧹 AI Privacy Guard | Paste text before putting it into ChatGPT/Gemini | Returns cleaned text with `[PHONE]`, `[EMAIL]`, `[AADHAAR]`, `[PAN]`, `[BANK_ACCOUNT]`, `[IFSC]` tokens + per-type counts |
-| 🔔 Breach Monitor | Adds up to 3 emails | Checks daily against Have I Been Pwned; alerts with a "do this now" checklist on a new breach |
-| 📊 Weekly Digest | Nothing | Sunday summary: breach status, weekly activity counts, rotating safety tips |
+| 🔔 Breach Monitor | Adds up to 3 emails | Checks against breach data; alerts with a "do this now" checklist on a new breach |
+| 📊 Weekly Digest | Nothing | Weekly summary: breach status, activity counts, safety tips |
 
-Plus: **7-day free trial → ₹199/month** via Razorpay Payment Link → manual activation.
+## Stack
 
-## Tech stack
+- **App (this repo):** zero-dependency Node.js HTTP server + vanilla JS web-chat UI. No install, no build step — `node server.js` and it runs.
+- **Production plan:** n8n workflows (`workflows/`), Airtable schema (`schema/`), Razorpay payments (₹199/month, manual activation). See the plan docs.
 
-- **Interface:** shared web-chat link (n8n chat widget) — works from any platform (Instagram bio, WhatsApp, YouTube, X). WhatsApp-native bot = v2.
-- **Automation:** n8n (Cloud or self-hosted Docker). All workflows exported as JSON in `workflows/`.
-- **Storage:** Airtable (schema in `schema/`).
-- **External APIs:** Have I Been Pwned v3 (breaches), domain-age/reputation check (heuristics fallback), optional LLM assist with rule-based fallback.
-- **Payments:** Razorpay Payment Link (₹199/month, manual activation for MVP).
+## Getting started
 
-## Folder layout
+Requires Node.js 18+.
+
+```bash
+cd app
+node server.js
+```
+
+Open http://localhost:3000. Type your name to onboard, then use the buttons or just paste any suspicious message/link.
+
+Manual triggers (curl-able):
+- `POST /api/breach-check` — run breach checks now
+- `POST /api/digest` — send weekly digests now
+- `POST /api/reset` — wipe demo data (`app/data/`)
+
+## Features
+
+- **Scam Shield** — India scam lexicon scoring (KYC/UPI/refund/lottery/courier), suspicious-domain heuristics, plain-language verdict + safety advice. Logs matched signals only — never full message content.
+- **AI Privacy Guard** — regex redaction for Indian phone numbers, emails, Aadhaar, PAN, bank accounts, IFSC → `[TOKEN]` replacement + per-type counts. Original text is never stored.
+- **Breach Monitor** — 3-emails-per-user cap, daily checks (mock breach DB ships; swap `app/lib/breach.js` for the Have I Been Pwned v3 API — one-file change).
+- **Weekly Digest** — per-user 7-day summary with rotating safety tips.
+- Onboarding flow (name → phone → emails), menu buttons, no paywall in the local MVP.
+
+## Project structure
 
 ```
 pocketshield/
-├── README.md                      ← this file
-├── master-prompt.md               ← revised layman-first master prompt (copy-paste)
-├── schema/
-│   ├── airtable-schema.md         ← exact tables/fields + click-by-click setup
-│   └── scam-lexicon.csv           ← editable India scam keyword lexicon
-├── config/
-│   ├── redaction-rules.json       ← regex patterns for PII detection
-│   └── bot-copy.json              ← all bot message copy (editable)
-├── workflows/
-│   ├── 01-breach-monitor.json
-│   ├── 02-scam-shield.json
-│   ├── 03-privacy-guard.json
-│   ├── 04-weekly-digest.json
-│   └── README.md                  ← import + env var + credential setup
-├── tests/
-│   └── test-cases.md              ← the 6 required test samples
-├── runbooks/
-│   ├── onboarding-and-payments.md ← /start flow, Razorpay guide, manual activation
-│   └── pilot-runbook.md           ← Instagram recruitment + launch copy + DM script
-└── docs/
-    ├── credentials-checklist.md
-    └── user-flow.md
+├── app/
+│   ├── server.js              ← zero-dependency HTTP server (:3000)
+│   ├── lib/
+│   │   ├── bot.js             ← conversation engine (onboarding, modules)
+│   │   ├── scam.js            ← lexicon + domain scoring
+│   │   ├── redact.js          ← PII regex redaction
+│   │   ├── breach.js          ← mock HIBP (swap for real API here)
+│   │   └── store.js           ← JSON-file storage (app/data/, git-ignored)
+│   └── public/index.html      ← web-chat UI
+├── config/                    ← bot copy + redaction rules (editable)
+├── schema/                    ← Airtable schema + scam lexicon CSV
+├── workflows/                 ← n8n production workflows (importable JSON)
+├── runbooks/                  ← onboarding/payments + pilot runbook
+├── docs/                      ← credentials checklist, user flow, Android plan
+└── tests/test-cases.md        ← the required test samples
 ```
 
-## Build phases (from the plan)
+## Status
 
-1. **Phase 1 – Foundations:** n8n running, chat link live, Airtable base created, credentials checklist, workflow skeletons.
-2. **Phase 2 – Core workflows:** all 4 modules working end-to-end with you as the test user.
-3. **Phase 3 – Onboarding & payments:** full onboarding, Razorpay link, manual activation, paywall.
-4. **Phase 4 – Pilot hardening:** logging review, error handling, lexicon tuning, copy polish, feedback survey, pilot runbook.
+- **Local MVP (this repo):** complete — all 4 modules work end-to-end in the chat.
+- Next: n8n/Airtable/Razorpay production wiring (Phases 1–4 in the plan docs), then Android packaging (`docs/android-app-plan.md`).
 
-## Security basics
+## Contributing
 
-- No passwords/OTPs stored anywhere. Scam messages logged as signals only (risk level + matched keywords), never full content.
-- Redaction logs only counts; original unredacted text is never stored.
-- All secrets live in n8n credentials or environment variables — never in workflow JSON.
-- Treat every webhook/API input as hostile: validate and sanitize.
+See [CONTRIBUTING.md](CONTRIBUTING.md). All participants must follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Security
+
+See [SECURITY.md](SECURITY.md). Report vulnerabilities privately — never in public issues.
+
+## License
+
+[MIT](LICENSE) © 2026 ceptorboss

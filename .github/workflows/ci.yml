@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  smoke:
+    name: Boot server and health check
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Start server
+        run: |
+          cd app
+          node server.js > server.log 2>&1 &
+          status=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/health > /dev/null 2>&1; then
+              echo "Server is up"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Server did not become healthy"
+          status=1
+          cat server.log
+          exit $status
+
+      - name: Exercise chat endpoint
+        run: |
+          curl -fsS -X POST http://localhost:3000/api/chat \
+            -H "Content-Type: application/json" \
+            -d '{"sessionId":"ci-test","text":"Test"}' | grep -q "replies" || (echo "chat endpoint failed"; exit 1)

@@ -1,0 +1,25 @@
+# Normalize line endings
+* text=auto eol=lf
+
+# Source files
+*.js text
+*.cjs text
+*.mjs text
+*.json text
+*.md text
+*.yml text
+*.yaml text
+*.css text
+*.html text
+*.csv text
+
+# Binaries
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+
+# Linguist overrides (docs/plans should not count as source)
+*.md linguist-documentation
