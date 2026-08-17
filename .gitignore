@@ -1,0 +1,25 @@
+# Node
+node_modules/
+npm-debug.log*
+
+# Runtime state (user data) — never commit real users/PII
+app/data/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+
+# n8n local instance
+~/.n8n
+
+# Capacitor/Android (if built later)
+android/
+dist/
+
+# Local env / secrets
+.env
+*.local

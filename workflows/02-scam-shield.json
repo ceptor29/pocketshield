@@ -1,0 +1,124 @@
+{
+  "name": "02 - Scam Shield",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "scam-shield",
+        "responseMode": "responseNode",
+        "options": { "responseData": "allEntries" }
+      },
+      "id": "webhook-input",
+      "name": "Chat Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [180, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Incoming payload: { chatSessionId, text?, imageUrl?, button? }\n// Normalize so downstream always has a text string to analyze.\nconst item = items[0].json;\nlet text = (item.text || '').trim();\nlet hasImage = !!item.imageUrl;\nlet hasUrl = false;\nlet url = '';\nconst m = text.match(/https?:\\/\\/[^\\s]+/gi);\nif (m) { hasUrl = true; url = m[0]; }\nreturn [{ json: { chatSessionId: item.chatSessionId, text, hasImage, hasUrl, url, imageUrl: item.imageUrl || '' } }];"
+      },
+      "id": "normalize-input",
+      "name": "Normalize Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [400, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// OCR placeholder: if hasImage, call a vision/OCR API (e.g. OCR.space or an LLM\n// vision model) to extract text. Replace this Code node with an HTTP Request when\n// the OCR API key is configured. Extract text into $json.ocrText.\nif (!$json.hasImage) { return items; }\nconst ocrText = 'TEXT EXTRACTED FROM SCREENSHOT VIA OCR'; // replace with real OCR call\nreturn [{ json: { ...$json, ocrText } }];"
+      },
+      "id": "ocr-screenshot",
+      "name": "OCR Screenshot (placeholder)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [600, 180]
+    },
+    {
+      "parameters": {
+        "jsCode": "// MERGE: prefer text input, else OCR text. Then run keyword scoring.\n// Lexicon comes from the Airtable ScamLexicon table (injected via env or a prior fetch).\nconst LEXICON = []; // TODO: fetch from Airtable ScamLexicon where is_active=true\nconst textToScore = ($json.ocrText || $json.text || '').toLowerCase();\nlet score = 0;\nconst matched = [];\nfor (const entry of LEXICON) {\n  if (textToScore.includes(entry.keyword)) {\n    score += entry.weight;\n    matched.push({ keyword: entry.keyword, category: entry.category, weight: entry.weight });\n  }\n}\nlet risk = 'low';\nif (score >= 3) risk = 'high';\nelse if (score >= 1) risk = 'medium';\nreturn [{ json: { ...$json, textToScore, score, matched, risk } }];"
+      },
+      "id": "keyword-score",
+      "name": "Keyword Scoring",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [800, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            { "leftValue": "={{$json.hasUrl}}", "leftValueType": "boolean", "rightValue": true, "rightValueType": "boolean", "operator": { "type": "boolean", "operation": "equal" } }
+          ]
+        }
+      },
+      "id": "if-url",
+      "name": "Has URL?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Domain check placeholder: call a WHOIS/domain-age API for $json.url.\n// If the API is down, keep keyword-only score and add a fallback note.\nconst domain = new URL($json.url).hostname.replace(/^www./, '');\nconst suspiciousTld = /(\\.xyz|\\.top|\\.click|\\.ru|\\.tk)$/i.test(domain);\nconst brandLookalike = /(sbi|icici|hdfc|paytm|phonepe|irctc|government)/i.test(domain) &&\n                        !/\\b(sbi|icici|hdfc|paytm|phonepe|irctc)\\.[a-z]{2,3}$/i.test(domain);\nlet note = '';\nlet risk = $json.risk;\nif (suspiciousTld || brandLookalike) {\n  risk = risk === 'low' ? 'medium' : risk;\n  note = 'Suspicious domain: ' + domain;\n}\nreturn [{ json: { ...$json, domain, suspiciousTld, brandLookalike, note } }];"
+      },
+      "id": "domain-check",
+      "name": "Domain Check (placeholder)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Optional LLM assist: send {textToScore, matched signals} to an LLM node.\n// MUST wrap in try/catch. On failure/timeout fall back to rule-based risk unchanged.\nreturn items; // LLM call goes here; keep $json.risk if it fails."
+      },
+      "id": "llm-assist",
+      "name": "LLM Assist (optional, with fallback)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1400, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build the reply per risk level using bot-copy.json strings.\nconst copy = {\n  high: ['🚨 LIKELY SCAM — High risk', '⚠️ ' + $json.note].join('\\n'),\n  medium: ['⚠️ SUSPICIOUS — Medium risk', '⚠️ ' + ($json.note || 'Some warning signs were found.')].join('\\n'),\n  low: '✅ LOOKS OKAY — Low risk'\n};\nconst reply = [\n  copy[$json.risk],\n  '🛡️ Never share OTPs, passwords, or UPI PINs — even with \\'bank officials\\'.',\n  'Stay safe! This was logged for your weekly digest. ✅'\n].join('\\n\\n');\n// Send reply via shared SendMessage sub-workflow\nreturn [{ json: { reply, chatSessionId: $json.chatSessionId } }];"
+      },
+      "id": "build-reply",
+      "name": "Build Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1600, 300]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.airtable.com/v0/{{$env.AIRTABLE_BASE_ID}}/Checks",
+        "method": "POST",
+        "sendBody": true
+      },
+      "id": "log-check",
+      "name": "Log Check to Airtable (signals only)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1800, 400],
+      "credentials": {
+        "httpHeaderAuth": { "id": "AIRTABLE_AUTH", "name": "Airtable Bearer" }
+      }
+    }
+  ],
+  "connections": {
+    "Chat Webhook": { "main": [[{ "node": "Normalize Input", "type": "main", "index": 0 }]] },
+    "Normalize Input": { "main": [[{ "node": "OCR Screenshot (placeholder)", "type": "main", "index": 0 }]] },
+    "OCR Screenshot (placeholder)": { "main": [[{ "node": "Keyword Scoring", "type": "main", "index": 0 }]] },
+    "Keyword Scoring": { "main": [[{ "node": "Has URL?", "type": "main", "index": 0 }]] },
+    "Has URL?": {
+      "main": [
+        [{ "node": "Domain Check (placeholder)", "type": "main", "index": 0 }],
+        [{ "node": "LLM Assist (optional, with fallback)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Domain Check (placeholder)": { "main": [[{ "node": "LLM Assist (optional, with fallback)", "type": "main", "index": 0 }]] },
+    "LLM Assist (optional, with fallback)": { "main": [[{ "node": "Build Reply", "type": "main", "index": 0 }]] },
+    "Build Reply": { "main": [[{ "node": "Log Check to Airtable (signals only)", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "active": false
+}

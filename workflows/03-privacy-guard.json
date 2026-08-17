@@ -1,0 +1,71 @@
+{
+  "name": "03 - AI Privacy Guard (Redaction)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "privacy-guard",
+        "responseMode": "responseNode",
+        "options": { "responseData": "allEntries" }
+      },
+      "id": "webhook-input",
+      "name": "Chat Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [180, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Payload: { chatSessionId, text } (button '🧹 Clean text for AI' prompts for text first).\nconst item = items[0].json;\nif (!item.text || !item.text.trim()) {\n  return [{ json: { chatSessionId: item.chatSessionId, prompt: 'Paste any text before putting it into ChatGPT/Gemini. I\\'ll hide phone, Aadhaar, PAN, and bank numbers. 🧹', redacted: null } }];\n}\nreturn [{ json: { chatSessionId: item.chatSessionId, text: item.text } }];"
+      },
+      "id": "normalize-input",
+      "name": "Normalize Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [400, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Redaction engine. Patterns mirror config/redaction-rules.json.\n// IMPORTANT processing order: EMAIL, IFSC, PAN, AADHAAR, PHONE, BANK_ACCOUNT\n// so shorter patterns don't partially consume longer digit runs.\nconst text = $json.text;\nconst rules = {\n  EMAIL: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g,\n  IFSC: /\\b[A-Z]{4}0[A-Z0-9]{6}\\b/g,\n  PAN: /\\b[A-Z]{5}[0-9]{4}[A-Z]\\b/g,\n  AADHAAR: /\\b[0-9]{4}[ -]?[0-9]{4}[ -]?[0-9]{4}\\b/g,\n  PHONE: /(?<![0-9])(?:\\+91|91|0)?[6-9][0-9]{9}(?![0-9])/g,\n  BANK_ACCOUNT: /\\b[0-9]{9,18}\\b/g\n};\nlet out = text;\nconst counts = {};\nfor (const [type, re] of Object.entries(rules)) {\n  const matches = out.match(re) || [];\n  if (matches.length) { counts[type] = matches.length; out = out.replace(re, '[' + type + ']'); }\n}\nreturn [{ json: { chatSessionId: $json.chatSessionId, redacted: out, counts } }];"
+      },
+      "id": "redact",
+      "name": "Redact PII",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [600, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// If the user only prompted (no text yet), reply with the prompt and stop.\nif ($json.redacted === null) { return [{ json: { reply: $json.prompt } }]; }\nconst total = Object.values($json.counts).reduce((a, b) => a + b, 0);\nlet reply;\nif (total === 0) {\n  reply = \"I couldn't find any phone numbers, emails, Aadhaar, PAN, or bank numbers in that text. It looks safe to paste already. ✅\";\n} else {\n  const lines = Object.entries($json.counts).map(([k, v]) => `${k}: ${v}`);\n  reply = 'Cleaned ✨ Here\\'s your safe version:\\n\\n' + $json.redacted + '\\n\\n🛡️ Hidden: ' + lines.join(' · ') + '\\nYour original text was NOT stored. Only the counts are logged. 🔒';\n}\nreturn [{ json: { reply, chatSessionId: $json.chatSessionId } }];"
+      },
+      "id": "build-reply",
+      "name": "Build Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [800, 300]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.airtable.com/v0/{{$env.AIRTABLE_BASE_ID}}/Checks",
+        "method": "POST",
+        "sendBody": true
+      },
+      "id": "log-check",
+      "name": "Log Counts to Airtable",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 400],
+      "credentials": {
+        "httpHeaderAuth": { "id": "AIRTABLE_AUTH", "name": "Airtable Bearer" }
+      }
+    }
+  ],
+  "connections": {
+    "Chat Webhook": { "main": [[{ "node": "Normalize Input", "type": "main", "index": 0 }]] },
+    "Normalize Input": { "main": [[{ "node": "Redact PII", "type": "main", "index": 0 }]] },
+    "Redact PII": { "main": [[{ "node": "Build Reply", "type": "main", "index": 0 }]] },
+    "Build Reply": { "main": [[{ "node": "Log Counts to Airtable", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "active": false
+}

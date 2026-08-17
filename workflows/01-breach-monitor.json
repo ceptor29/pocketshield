@@ -1,0 +1,149 @@
+{
+  "name": "01 - Breach Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            { "field": "days", "daysInterval": 1 }
+          ]
+        }
+      },
+      "id": "trigger-schedule",
+      "name": "Daily Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.airtable.com/v0/{{$env.AIRTABLE_BASE_ID}}/Emails",
+        "options": {
+          "qs": {
+            "fields": "email,user_id"
+          }
+        }
+      },
+      "id": "airtable-list-emails",
+      "name": "List Active Emails",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 300],
+      "credentials": {
+        "httpHeaderAuth": { "id": "AIRTABLE_AUTH", "name": "Airtable Bearer" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Filter emails with status=active and last_checked_at older than 24h\n// Expand user_id link to get chat_session_id for alerting\nconst out = [];\nfor (const item of items) {\n  const email = item.json.fields;\n  if (!email || email.status !== 'active') continue;\n  out.push({ json: { email: email.email, userId: email.user_id[0] } });\n}\nreturn out;"
+      },
+      "id": "filter-active",
+      "name": "Filter Active Emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [640, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://haveibeenpwned.com/api/v3/breachedaccount/{{$json.email}}?truncateResponse=false",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000,
+          "qs": {}
+        }
+      },
+      "id": "hibp-check",
+      "name": "HIBP Breach Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [840, 300],
+      "credentials": {
+        "httpHeaderAuth": { "id": "HIBP_AUTH", "name": "HIBP v3 API Key" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// HIBP returns 200 (breaches found), 404 (none), or 429 (rate limited).\n// 429 must trigger a retry with backoff - wire an Error Trigger for this.\nconst status = $node['HIBP Breach Check'].json;\nconst email = $json.email;\nlet result = { email, breached: false, breaches: [] };\nif (Array.isArray(status) && status.length > 0) {\n  result.breached = true;\n  result.breaches = status.map(b => ({\n    name: b.Name, date: b.BreachDate, dataClasses: b.DataClasses\n  }));\n}\nreturn [{ json: result }];"
+      },
+      "id": "classify-breach",
+      "name": "Classify Breach Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1040, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false },
+          "conditions": [
+            { "leftValue": "={{$json.breached}}", "leftValueType": "boolean", "rightValue": true, "rightValueType": "boolean", "operator": { "type": "boolean", "operation": "equal" } }
+          ]
+        }
+      },
+      "id": "if-breached",
+      "name": "If Breached?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build the alert message with the 3-step 'do this now' checklist.\n// Send via the shared SendMessage sub-workflow/function so WhatsApp can swap in later.\nconst b = $json.breaches[0];\nconst msg = [\n  '🚨 NEW BREACH',\n  `Your email was found in: ${b.name}`,\n  `Breach date: ${b.date}`,\n  `Exposed: ${b.dataClasses.join(', ')}`,\n  '',\n  'Do this now →',\n  '1) Change the password anywhere you reused it',\n  '2) Turn on 2-Factor Authentication (2FA)',\n  '3) Watch for phishing emails pretending to be this service'\n].join('\\n');\nreturn [{ json: { message: msg, chatSessionId: $json.userId } }];"
+      },
+      "id": "build-alert",
+      "name": "Build Alert Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1440, 200]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.airtable.com/v0/{{$env.AIRTABLE_BASE_ID}}/Alerts",
+        "method": "POST",
+        "sendBody": true,
+        "bodyParameters": {}
+      },
+      "id": "log-alert",
+      "name": "Log Alert to Airtable",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1440, 400],
+      "credentials": {
+        "httpHeaderAuth": { "id": "AIRTABLE_AUTH", "name": "Airtable Bearer" }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://api.airtable.com/v0/{{$env.AIRTABLE_BASE_ID}}/Checks",
+        "method": "POST",
+        "sendBody": true
+      },
+      "id": "log-check",
+      "name": "Log Check to Airtable",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1640, 300],
+      "credentials": {
+        "httpHeaderAuth": { "id": "AIRTABLE_AUTH", "name": "Airtable Bearer" }
+      }
+    }
+  ],
+  "connections": {
+    "Daily Trigger": { "main": [[{ "node": "List Active Emails", "type": "main", "index": 0 }]] },
+    "List Active Emails": { "main": [[{ "node": "Filter Active Emails", "type": "main", "index": 0 }]] },
+    "Filter Active Emails": { "main": [[{ "node": "HIBP Breach Check", "type": "main", "index": 0 }]] },
+    "HIBP Breach Check": { "main": [[{ "node": "Classify Breach Result", "type": "main", "index": 0 }]] },
+    "Classify Breach Result": { "main": [[{ "node": "If Breached?", "type": "main", "index": 0 }]] },
+    "If Breached?": {
+      "main": [
+        [{ "node": "Build Alert Message", "type": "main", "index": 0 }],
+        [{ "node": "Log Check to Airtable", "type": "main", "index": 0 }]
+      ]
+    },
+    "Build Alert Message": { "main": [[{ "node": "Log Alert to Airtable", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "active": false
+}

@@ -1,0 +1,66 @@
+{
+  "welcome": {
+    "first": "Namaste! 👋 I'm PocketShield. I watch your back so you don't get scammed, hacked, or doxxed.",
+    "modules": "Here's what I can do for you:\n\n🔍 Scam Shield — send any message, link, or screenshot. I'll tell you if it's a scam.\n🧹 AI Privacy Guard — clean your text before pasting into ChatGPT/Gemini.\n🔔 Breach Monitor — I check your emails daily against leaked-data lists.\n📊 Weekly Digest — one summary every Sunday.",
+    "onboarding_hint": "You're on a FREE 7-day trial. Tap a button below to start, or just forward me any suspicious message."
+  },
+  "menu": {
+    "scam": "🔍 Check a message",
+    "redact": "🧹 Clean text for AI",
+    "emails": "🔔 My emails",
+    "pay": "💳 Upgrade / Pay",
+    "help": "❓ Help"
+  },
+  "scam": {
+    "prompt": "Send me the message, link, or screenshot you're worried about. I'll analyze it instantly. 🔍",
+    "analyzing": "Analyzing…",
+    "high": "🚨 LIKELY SCAM — High risk",
+    "medium": "⚠️ SUSPICIOUS — Medium risk",
+    "low": "✅ LOOKS OKAY — Low risk",
+    "safety_advice": "🛡️ Never share OTPs, passwords, or UPI PINs — even with 'bank officials'. Block the number and report it.",
+    "fallback_note": "I couldn't check the link (the service was down), but here's what the text tells me.",
+    "logged": "Stay safe! This was logged for your weekly digest. ✅"
+  },
+  "redact": {
+    "prompt": "Paste any text before putting it into ChatGPT/Gemini. I'll hide phone, Aadhaar, PAN, and bank numbers. 🧹",
+    "done": "Cleaned ✨ Here's your safe version:",
+    "nothing_found": "I couldn't find any phone numbers, emails, Aadhaar, PAN, or bank numbers in that text. It looks safe to paste already. ✅",
+    "not_stored": "Your original text was NOT stored. Only the counts are logged. 🔒"
+  },
+  "emails": {
+    "list_empty": "You're not monitoring any emails yet. You can add up to 3.",
+    "list": "You're monitoring {{count}} of 3 emails:\n{{emails}}",
+    "cap": "You've reached the limit of 3 emails. Remove one first.",
+    "invalid": "That doesn't look like a valid email. Try again, e.g. name@gmail.com",
+    "saved": "✅ Saved! I'll check {{email}} every day and alert you on a new breach.",
+    "prompt": "Send me the email address to monitor:",
+    "remove_prompt": "Which email should I remove?"
+  },
+  "digest": {
+    "title": "📊 WEEKLY DIGEST",
+    "intro": "Your week, {{name}} — safe & sound 🛡️",
+    "breach_clean": "🔔 Breaches: 0 new · {{count}} email(s) monitored, all clean",
+    "breach_found": "🔔 Breaches: {{count}} new — check your alerts!",
+    "scam_counts": "🔍 Scam checks: {{count}} done · {{flagged}} flagged",
+    "redact_counts": "🧹 Texts cleaned: {{count}} · {{hidden}} details hidden"
+  },
+  "pay": {
+    "trial_ending": "Your 7-day trial ends soon. Continue protecting your family? 🛡️",
+    "benefits": "EARLY ACCESS · ₹199/mo\n🔍 Unlimited scam checks\n🧹 Unlimited text cleaning\n🔔 3 emails monitored\n📊 Weekly digest\n⚡ 24/7 automations",
+    "guarantee": "Cancel anytime. No questions.",
+    "pay_button": "💳 Pay ₹199 →",
+    "paywall": "This feature needs an active plan. You're on the free trial — subscribe for ₹199/mo to keep PocketShield watching your back. 🛡️",
+    "paid_confirm": "✅ Payment received! We'll confirm it within a few hours and activate your plan. Thank you for trusting PocketShield! 🙏"
+  },
+  "feedback": {
+    "question": "How likely are you to recommend PocketShield to a friend? (1-5) ⭐",
+    "thanks": "Thank you for the feedback! 🙏 It helps us protect people better."
+  },
+  "help": {
+    "body": "Here's how to use me 👇\n\n🔍 Scam Shield — just paste a message or link, or send a screenshot.\n🧹 AI Privacy Guard — type \"clean: your text\" or tap the button.\n🔔 Breach Monitor — say \"my emails\" to view or add up to 3.\n💳 Plan — say \"upgrade\" for the ₹199/mo early-access plan.",
+    "fallback": "Anything unclear? Just ask me in plain words — no commands needed. 😊"
+  },
+  "unknown": {
+    "fallback": "I didn't quite get that. Try one of these:"
+  }
+}

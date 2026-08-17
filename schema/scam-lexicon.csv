@@ -1,0 +1,60 @@
+keyword,category,weight
+kyc,banking,2
+upi,banking,1
+upi pin,banking,2
+otp,banking,2
+refund,banking,1
+blocked,banking,1
+verify account,banking,2
+account suspended,banking,2
+netbanking,banking,1
+debit card,banking,1
+atm card blocked,banking,2
+rbi,banking,2
+sbi,banking,1
+hdfc,banking,1
+icici,banking,1
+phonepe,banking,1
+paytm,banking,1
+gpay,banking,1
+aadhaar,government,2
+aadhaar suspended,government,3
+aadhaar linked,government,2
+pan card,government,1
+income tax,government,2
+it refund,government,2
+customs duty,government,2
+customs parcel,government,3
+courier,delivery,1
+courier parcel,delivery,2
+fedex,delivery,1
+dhl,delivery,1
+blue dart,delivery,1
+lottery,prize,3
+congratulations,prize,2
+you won,prize,3
+you have won,prize,3
+winner,prize,2
+prize money,prize,3
+job offer,employment,2
+work from home,employment,1
+earn daily,employment,2
+part time job,employment,1
+click here,generic,1
+urgent,generic,1
+act now,generic,1
+limited time,generic,1
+free gift,generic,1
+claim now,generic,2
+reply now,generic,1
+send money,generic,2
+pay first,generic,2
+security alert,generic,1
+unauthorized,generic,1
+login immediately,generic,2
+update your details,generic,2
+confirm your details,generic,2
+verify now,generic,2
+bit.ly,link,1
+tinyurl,link,1
+t.co,link,1

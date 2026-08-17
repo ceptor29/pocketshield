@@ -1,0 +1,80 @@
+{
+  "name": "04 - Weekly Safety Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            { "field": "weeks", "weeksInterval": 1, "triggerAtHour": 9, "triggerAtMinute": 0 }
+          ]
+        }
+      },
+      "id": "trigger-schedule",
+      "name": "Weekly Trigger (Sunday 9am)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.airtable.com/v0/{{$env.AIRTABLE_BASE_ID}}/Users",
+        "options": {
+          "qs": {
+            "filterByFormula": "OR({status}='trial', {status}='active')"
+          }
+        }
+      },
+      "id": "airtable-users",
+      "name": "Get Active Users",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [400, 300],
+      "credentials": {
+        "httpHeaderAuth": { "id": "AIRTABLE_AUTH", "name": "Airtable Bearer" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// For each user, gather last-7-days counts from the Checks table.\n// This Code node would call Airtable per user (Checks filtered by user + created_at).\n// Skeleton: returns per-user placeholders to fill in Phase 2.\nconst out = [];\nfor (const item of items) {\n  const u = item.json.fields;\n  out.push({\n    json: {\n      userId: u.user_id, chatSessionId: u.chat_session_id, name: u.name || 'friend',\n      emailCount: 1, breachCount: 0, scamCount: 4, scamFlagged: 3, redactCount: 2, redactHidden: 6\n    }\n  });\n}\nreturn out;"
+      },
+      "id": "gather-counts",
+      "name": "Gather 7-Day Counts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [600, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Compose the digest message per bot-copy.json.\nconst tips = [\n  '💡 Tip: Government will never call asking for OTP. If \\'RBI\\' or \\'customs\\' calls you — hang up.',\n  '💡 Tip: Enable 2-Factor Authentication (2FA) on your email and bank apps today.',\n  '💡 Tip: Check link domain before clicking — misspelled bank names = scam.'\n];\nconst out = [];\nfor (const item of items) {\n  const d = item.json;\n  const breachLine = d.breachCount > 0\n    ? `🔔 Breaches: ${d.breachCount} new — check your alerts!`\n    : `🔔 Breaches: 0 new · ${d.emailCount} email(s) monitored, all clean`;\n  const msg = [\n    '📊 WEEKLY DIGEST',\n    `Your week, ${d.name} — safe & sound 🛡️`,\n    breachLine,\n    `🔍 Scam checks: ${d.scamCount} done · ${d.scamFlagged} flagged`,\n    `🧹 Texts cleaned: ${d.redactCount} · ${d.redactHidden} details hidden`,\n    tips[d.userId % tips.length]\n  ].join('\\n\\n');\n  out.push({ json: { chatSessionId: d.chatSessionId, message: msg } });\n}\nreturn out;"
+      },
+      "id": "compose-digest",
+      "name": "Compose Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [800, 300]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.airtable.com/v0/{{$env.AIRTABLE_BASE_ID}}/Alerts",
+        "method": "POST",
+        "sendBody": true
+      },
+      "id": "log-digest",
+      "name": "Log Digest Send",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 400],
+      "credentials": {
+        "httpHeaderAuth": { "id": "AIRTABLE_AUTH", "name": "Airtable Bearer" }
+      }
+    }
+  ],
+  "connections": {
+    "Weekly Trigger (Sunday 9am)": { "main": [[{ "node": "Get Active Users", "type": "main", "index": 0 }]] },
+    "Get Active Users": { "main": [[{ "node": "Gather 7-Day Counts", "type": "main", "index": 0 }]] },
+    "Gather 7-Day Counts": { "main": [[{ "node": "Compose Digest", "type": "main", "index": 0 }]] },
+    "Compose Digest": { "main": [[{ "node": "Log Digest Send", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "active": false
+}

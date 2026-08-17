@@ -1,0 +1,49 @@
+{
+  "patterns": {
+    "PHONE": {
+      "regex": "(?<![0-9])(?:\\+91|91|0)?[6-9](?:[\\s-]?[0-9]){9}(?![0-9])",
+      "label": "Indian mobile number",
+      "description": "Optional +91/91/0 prefix, starts with 6-9, 10 digits (allows spaces/dashes within)."
+    },
+    "EMAIL": {
+      "regex": "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
+      "label": "Email address"
+    },
+    "AADHAAR": {
+      "regex": "\\b[0-9]{4}[ -]?[0-9]{4}[ -]?[0-9]{4}\\b",
+      "label": "Aadhaar-like (12 digits, optionally 4-4-4 spaced)"
+    },
+    "PAN": {
+      "regex": "\\b[A-Z]{5}[0-9]{4}[A-Z]\\b",
+      "label": "PAN-like (5 letters + 4 digits + 1 letter)"
+    },
+    "BANK_ACCOUNT": {
+      "regex": "\\b[0-9]{9,18}\\b",
+      "label": "Bank account number (9-18 digits)",
+      "note": "Run AFTER AADHAAR/PAN so longer digit runs don't double-match short patterns."
+    },
+    "IFSC": {
+      "regex": "\\b[A-Z]{4}0[A-Z0-9]{6}\\b",
+      "label": "IFSC code (4 letters + 0 + 6 alphanumeric)"
+    }
+  },
+  "replacement_tokens": {
+    "PHONE": "[PHONE]",
+    "EMAIL": "[EMAIL]",
+    "AADHAAR": "[AADHAAR]",
+    "PAN": "[PAN]",
+    "BANK_ACCOUNT": "[BANK_ACCOUNT]",
+    "IFSC": "[IFSC]"
+  },
+  "processing_order": [
+    "EMAIL",
+    "IFSC",
+    "PAN",
+    "AADHAAR",
+    "PHONE",
+    "BANK_ACCOUNT"
+  ],
+  "logging": {
+    "policy": "Store counts only. NEVER store the original unredacted text or the redacted output. Log per-type counts into Checks.result_summary."
+  }
+}
